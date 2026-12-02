@@ -10,6 +10,7 @@ test.describe("Workforce training", () => {
     // Saying it is done does not make it so.
     await page.getByRole("button", { name: "I have completed it" }).click();
     await expect(page.locator(".training-gate")).toBeVisible();
+    await expect(page.locator(".training-gate").getByRole("status")).toContainText("no completed training for this account");
 
     await page.getByRole("link", { name: "Start the training" }).click();
     await expect(page).toHaveURL(/\/training$/);

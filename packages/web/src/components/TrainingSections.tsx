@@ -168,6 +168,7 @@ export function TrainingCheck({ me }: { me: Me }) {
 export function TrainingGate({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
   const skip = async () => {
     if (
       !window.confirm(
@@ -206,7 +207,16 @@ export function TrainingGate({ me, onRefresh }: { me: Me; onRefresh: () => void 
           >
             Start the training
           </a>
-          <button type="button" className="btn btn-large" onClick={onRefresh} disabled={busy}>
+          <button
+            type="button"
+            className="btn btn-large"
+            onClick={() => {
+              // Checks the training log again: if it is complete this screen goes away; if not, say why it stays.
+              setChecked(true);
+              onRefresh();
+            }}
+            disabled={busy}
+          >
             I have completed it
           </button>
         </div>
@@ -220,6 +230,12 @@ export function TrainingGate({ me, onRefresh }: { me: Me; onRefresh: () => void 
         {error && (
           <p className="notice notice-error" role="alert">
             {error}
+          </p>
+        )}
+        {checked && !error && (
+          <p className="notice" role="status">
+            The training log has no completed training for this account ({me.user.email}) yet. Start the training{me.training?.canSkip ? ", or use the skip link below if you already completed it" : ""}; an administrator can also record a paper
+            completion.
           </p>
         )}
         <p className="muted small training-gate-note">Completed it on paper? Ask an administrator to record it in the training log.</p>
