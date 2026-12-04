@@ -103,12 +103,12 @@ export function loadConfig(app: cdk.App): DeployConfig {
     llmMode,
     billingViewerEmails: str(app, 'billingViewerEmails', 'carlos@mindfultech.ec'),
     modelAccess: str(app, 'modelAccess', JSON.stringify({
-      default: ['haiku', 'sonnet'],
+      default: ['haiku', 'sonnet', 'gpt-luna'],
       users: {
         // Every model, including ones added later (OpenAI's, once its key is in Secrets Manager).
         'tom@helixona.com': ['*'],
         'cassandra@helixona.com': ['*'],
-        'vignesh@helixona.com': ['haiku', 'sonnet', 'opus'],
+        'vignesh@helixona.com': ['haiku', 'sonnet', 'opus', 'gpt-luna'],
       },
     })),
     // La Claude API vive en Internet: el contenedor necesita egreso (NAT). Con Bedrock puede ir por PrivateLink.
