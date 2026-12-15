@@ -594,6 +594,7 @@ export class AppStack extends cdk.Stack {
         actions: [
           'cognito-idp:AdminCreateUser',
           'cognito-idp:AdminDisableUser',
+          'cognito-idp:AdminDeleteUser',
           'cognito-idp:AdminEnableUser',
           'cognito-idp:AdminGetUser',
           'cognito-idp:AdminAddUserToGroup',
