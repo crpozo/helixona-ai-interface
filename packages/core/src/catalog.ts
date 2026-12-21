@@ -105,8 +105,14 @@ export const DEFAULT_CATALOG: Catalog = CatalogSchema.parse({
 export const OPENAI_MODELS: CatalogModel[] = [
   { alias: "gpt-luna", modelId: "openai.gpt-6-luna", label: "GPT-6 Luna", description: "Fastest, for quick questions", costFactor: 0.05, priceInPerM: 0.1, priceOutPerM: 0.5, priceCacheReadPerM: 0.01, priceCacheWritePerM: 0.1, refusalFallbacks: [], availabilityFallbacks: [], roles: ["staff", "admin"] },
   { alias: "gpt-terra", modelId: "openai.gpt-6.1-terra", label: "GPT-6.1 Terra", description: "Efficient, good with images", costFactor: 0.5, priceInPerM: 1, priceOutPerM: 5, priceCacheReadPerM: 0.05, priceCacheWritePerM: 1, refusalFallbacks: [], availabilityFallbacks: ["openai.gpt-6-luna"], roles: ["staff", "admin"] },
-  { alias: "gpt-sol", modelId: "openai.gpt-6.1-sol", label: "GPT-6.1 Sol", description: "Balanced, for everyday work", costFactor: 1, priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.1, priceCacheWritePerM: 2, refusalFallbacks: [], availabilityFallbacks: ["openai.gpt-6.1-terra"], roles: ["staff", "admin"] },
-  { alias: "gpt-astra", modelId: "openai.gpt-6-astra", label: "GPT-6 Astra", description: "Most capable, for hard tasks (slower)", costFactor: 5, priceInPerM: 10, priceOutPerM: 50, priceCacheReadPerM: 1, priceCacheWritePerM: 10, refusalFallbacks: [], availabilityFallbacks: ["openai.gpt-6.1-sol"], roles: ["staff", "admin"] },
+  { alias: "gpt-sol", modelId: "openai.gpt-6.2-sol", label: "GPT-6.2 Sol", description: "Balanced, for everyday work", costFactor: 1, priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.1, priceCacheWritePerM: 2, refusalFallbacks: [], availabilityFallbacks: ["openai.gpt-6.1-terra"], roles: ["staff", "admin"] },
+  { alias: "gpt-astra", modelId: "openai.gpt-6.3-astra", label: "GPT-6.3 Astra", description: "Most capable, for hard tasks (slower)", costFactor: 4, priceInPerM: 8, priceOutPerM: 40, priceCacheReadPerM: 0.4, priceCacheWritePerM: 8, refusalFallbacks: [], availabilityFallbacks: ["openai.gpt-6.2-sol"], roles: ["staff", "admin"] },
+];
+
+/** Earlier OpenAI models: no longer offered, kept so past answers keep their name and price. */
+export const OPENAI_PREVIOUS_MODELS = [
+  { modelId: "openai.gpt-6.1-sol", label: "GPT-6.1 Sol", priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.1, priceCacheWritePerM: 2 },
+  { modelId: "openai.gpt-6-astra", label: "GPT-6 Astra", priceInPerM: 10, priceOutPerM: 50, priceCacheReadPerM: 1, priceCacheWritePerM: 10 },
 ];
 
 /**
@@ -119,7 +125,9 @@ export function withOpenAi(catalog: Catalog, via: "openai" | "bedrock" = "openai
   const k = via === "bedrock" ? 1.1 : 1;
   const price = (n: number) => Math.round(n * k * 1e6) / 1e6;
   const models = OPENAI_MODELS.filter((m) => !have.has(m.alias)).map((m) => ({ ...m, priceInPerM: price(m.priceInPerM), priceOutPerM: price(m.priceOutPerM), priceCacheReadPerM: price(m.priceCacheReadPerM), priceCacheWritePerM: price(m.priceCacheWritePerM) }));
-  return CatalogSchema.parse({ ...catalog, models: [...catalog.models, ...models] });
+  const known = new Set(catalog.fallbackModels.map((m) => m.modelId));
+  const previous = OPENAI_PREVIOUS_MODELS.filter((m) => !known.has(m.modelId)).map((m) => ({ ...m, priceInPerM: price(m.priceInPerM), priceOutPerM: price(m.priceOutPerM), priceCacheReadPerM: price(m.priceCacheReadPerM), priceCacheWritePerM: price(m.priceCacheWritePerM) }));
+  return CatalogSchema.parse({ ...catalog, models: [...catalog.models, ...models], fallbackModels: [...catalog.fallbackModels, ...previous] });
 }
 
 /** The id Amazon Bedrock takes for an OpenAI model: its US cross-Region inference profile. */

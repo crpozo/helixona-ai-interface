@@ -15,7 +15,7 @@ import type { LlmProvider, StreamHandle, StreamParams } from "./provider.js";
  *    task's AWS credentials: the models run inside AWS, under the clinic's AWS agreement. Preferred.
  *  - OpenAI's own API with an organization key, which needs the clinic's own agreement with OpenAI.
  *
- * Catalog ids carry the `openai.` prefix (`openai.gpt-6-astra`); the API takes the bare id.
+ * Catalog ids carry the `openai.` prefix (`openai.gpt-6.3-astra`); the API takes the bare id.
  * Requests are sent with `store: false`: nothing is kept as application state at OpenAI.
  * Reasoning is not carried between requests (the encrypted items would have to live in the stored
  * history, which Claude models also read), so each tool round reasons from the visible conversation.

@@ -6,7 +6,7 @@ import { OpenAiProvider, RoutedProvider, buildResponsesBody, httpTransport, toRe
 import type { StreamParams } from "../src/llm/provider.js";
 
 const params = (over: Partial<StreamParams> = {}): StreamParams => ({
-  model: "openai.gpt-6.1-sol",
+  model: "openai.gpt-6.2-sol",
   maxTokens: 64000,
   effort: "medium",
   system: [{ type: "text", text: "You are the clinic's assistant." }, { type: "text", text: "# Project: Appeals" }],
@@ -27,8 +27,11 @@ describe("OpenAI catalog", () => {
     const c = withOpenAi(DEFAULT_CATALOG);
     expect(c.defaultAlias).toBe(DEFAULT_CATALOG.defaultAlias);
     expect(c.models.map((m) => m.alias)).toEqual(["haiku", "sonnet", "opus", "fable", "gpt-luna", "gpt-terra", "gpt-sol", "gpt-astra"]);
+    expect(labelFor(c, "openai.gpt-6.3-astra")).toBe("GPT-6.3 Astra");
+    expect(estimateUsd(c, "openai.gpt-6.3-astra", { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 0 })).toBe(48.4);
+    // Answers given by the earlier models keep their name and price.
     expect(labelFor(c, "openai.gpt-6-astra")).toBe("GPT-6 Astra");
-    expect(estimateUsd(c, "openai.gpt-6-astra", { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 0 })).toBe(61);
+    expect(labelFor(c, "openai.gpt-6.1-sol")).toBe("GPT-6.1 Sol");
     for (const m of OPENAI_MODELS) expect([...m.refusalFallbacks, ...m.availabilityFallbacks].every((id) => id.startsWith("openai."))).toBe(true);
     expect(withOpenAi(c).models).toHaveLength(8); // applying it twice adds nothing
   });
@@ -58,7 +61,7 @@ describe("OpenAI request", () => {
       }),
       "01CONV",
     );
-    expect(body).toMatchObject({ model: "gpt-6.1-sol", stream: true, store: false, max_output_tokens: 64000, reasoning: { effort: "high" }, instructions: "You are the clinic's assistant.\n\n# Project: Appeals" });
+    expect(body).toMatchObject({ model: "gpt-6.2-sol", stream: true, store: false, max_output_tokens: 64000, reasoning: { effort: "high" }, instructions: "You are the clinic's assistant.\n\n# Project: Appeals" });
     expect(Object.keys(body).sort()).toEqual(["input", "instructions", "max_output_tokens", "model", "reasoning", "store", "stream", "tools"]); // nothing optional
     expect(body.tools).toEqual([{ type: "function", name: "read_zip_files", description: "Reads files", parameters: { type: "object", properties: { paths: { type: "array" } } }, strict: false }]);
     expect(body.input).toEqual([
@@ -102,9 +105,9 @@ describe("OpenAI stream", () => {
     ], seen) });
     const { events, final } = await drain(provider, params());
     expect(events.map((e) => e.type)).toEqual(["message_start", "content_block_delta", "content_block_delta"]);
-    expect((events[0] as unknown as { message: { model: string } }).message.model).toBe("openai.gpt-6.1-sol");
-    expect(final).toMatchObject({ model: "openai.gpt-6.1-sol", stop_reason: "end_turn", content: [{ type: "text", text: "Hello there" }], usage: { input_tokens: 200, cache_read_input_tokens: 800, cache_creation_input_tokens: 0, output_tokens: 20 } });
-    expect(seen[0]!.model).toBe("gpt-6.1-sol");
+    expect((events[0] as unknown as { message: { model: string } }).message.model).toBe("openai.gpt-6.2-sol");
+    expect(final).toMatchObject({ model: "openai.gpt-6.2-sol", stop_reason: "end_turn", content: [{ type: "text", text: "Hello there" }], usage: { input_tokens: 200, cache_read_input_tokens: 800, cache_creation_input_tokens: 0, output_tokens: 20 } });
+    expect(seen[0]!.model).toBe("gpt-6.2-sol");
   });
 
   it("a function call becomes a tool_use block and stops the round for tools; truncation and refusals are named", async () => {
@@ -165,7 +168,7 @@ describe("OpenAI stream", () => {
     const chunks = [sse.slice(0, 40), sse.slice(40, 90), sse.slice(90)];
     const fetchImpl = (async (_url: string, init: RequestInit) => {
       expect((init.headers as Record<string, string>).authorization).toBe("Bearer k");
-      expect(JSON.parse(String(init.body))).toMatchObject({ model: "gpt-6.1-sol", store: false, stream: true });
+      expect(JSON.parse(String(init.body))).toMatchObject({ model: "gpt-6.2-sol", store: false, stream: true });
       return new Response(new ReadableStream({ start(c) { for (const ch of chunks) c.enqueue(enc.encode(ch)); c.close(); } }), { status: 200, headers: { "content-type": "text/event-stream" } });
     }) as never;
     const provider = new OpenAiProvider({ apiKey: "k", transport: httpTransport("k", 5_000, "https://example.test/v1", fetchImpl) });

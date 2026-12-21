@@ -1000,7 +1000,7 @@ describe("OpenAI models", () => {
     expect(await aliases({ OPENAI_VIA_BEDROCK: "true" })).toEqual(["haiku", "sonnet", "opus", "fable"]);
     const viaBedrock = (await createDeps({ ...ENV, OPENAI_VIA_BEDROCK: "true", AWS_REGION: "us-east-1" })).catalog;
     expect(viaBedrock.models.map((m) => m.alias)).toEqual(["haiku", "sonnet", "opus", "fable", "gpt-luna", "gpt-terra", "gpt-sol", "gpt-astra"]);
-    expect(viaBedrock.models.find((m) => m.alias === "gpt-astra")).toMatchObject({ modelId: "openai.gpt-6-astra", priceInPerM: 11, priceOutPerM: 55, priceCacheReadPerM: 1.1 });
+    expect(viaBedrock.models.find((m) => m.alias === "gpt-astra")).toMatchObject({ modelId: "openai.gpt-6.3-astra", priceInPerM: 8.8, priceOutPerM: 44, priceCacheReadPerM: 0.44 });
   });
 
   it("on Bedrock the request is signed with the AWS credentials and names the US inference profile", async () => {
@@ -1018,11 +1018,11 @@ describe("OpenAI models", () => {
         return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } });
       }) as never;
       const provider = new OpenAiProvider({ transport: bedrockOpenAiTransport("us-east-1", 5_000, fetchImpl), wireModel: bedrockOpenAiModelId });
-      const stream = provider.stream({ model: "openai.gpt-6.1-sol", maxTokens: 1000, effort: "medium", system: [], messages: [{ role: "user", content: "hello" }] }, { signal: new AbortController().signal, conversationId: "c" });
+      const stream = provider.stream({ model: "openai.gpt-6.2-sol", maxTokens: 1000, effort: "medium", system: [], messages: [{ role: "user", content: "hello" }] }, { signal: new AbortController().signal, conversationId: "c" });
       for await (const _ of stream) void _;
       expect((await stream.finalMessage()).content).toEqual([{ type: "text", text: "Hi", citations: null }]);
       expect(seen!.url).toBe("https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses");
-      expect(seen!.body).toMatchObject({ model: "us.openai.gpt-6.1-sol", store: false, stream: true });
+      expect(seen!.body).toMatchObject({ model: "us.openai.gpt-6.2-sol", store: false, stream: true });
       expect(seen!.headers["authorization"]).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIATESTTESTTESTTEST\/\d{8}\/us-east-1\/bedrock\/aws4_request, SignedHeaders=.*host.*x-amz-date/);
       expect(seen!.headers["x-amz-content-sha256"]).toMatch(/^[0-9a-f]{64}$/);
     } finally {
@@ -1044,11 +1044,11 @@ describe("OpenAI models", () => {
     const tom = await login(app, "tom");
     expect(await avail(tom.cookie)).toEqual(["haiku", "sonnet", "opus", "fable", "gpt-luna", "gpt-terra", "gpt-sol", "gpt-astra"]);
     const conv = (await app.inject({ method: "POST", url: "/api/conversations", headers: { ...H, cookie: tom.cookie }, payload: { modelAlias: "gpt-sol" } })).json();
-    expect(conv.modelId).toBe("openai.gpt-6.1-sol");
+    expect(conv.modelId).toBe("openai.gpt-6.2-sol");
     const turn = await app.inject({ method: "POST", url: `/api/conversations/${conv.id}/messages`, headers: { ...H, cookie: tom.cookie }, payload: { text: "hello" } });
     expect(turn.statusCode, turn.body.slice(0, 300)).toBe(200);
     const done = parseSse(turn.body).find((e) => e.event === "done");
-    expect(done?.data["model"], turn.body.slice(0, 400)).toBe("openai.gpt-6.1-sol");
+    expect(done?.data["model"], turn.body.slice(0, 400)).toBe("openai.gpt-6.2-sol");
     await app.close();
   });
 });

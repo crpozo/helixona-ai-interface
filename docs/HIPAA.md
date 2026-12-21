@@ -301,7 +301,7 @@ deleted, and never kept on the desktop, in email or in a personal drive.
 
 ## OpenAI models (OpenAI API, under the clinic's BAA with OpenAI)
 
-The assistant offers OpenAI's current models (GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Luna) in
+The assistant offers OpenAI's current models (GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna) in
 the same model list as the Claude ones. They are served by **OpenAI's own API**
 (`https://api.openai.com/v1/responses`):
 
