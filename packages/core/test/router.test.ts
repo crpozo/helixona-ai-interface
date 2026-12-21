@@ -59,13 +59,13 @@ describe("ModelRouter", () => {
     expect(r.usage.estimatedUsd).toBeGreaterThan(0);
   });
 
-  it("rechazo antes de salida: el middleware cae a Opus 5 y la conversación queda fijada por refusal", async () => {
+  it("rechazo antes de salida: el middleware cae a Opus 5.6 y la conversación queda fijada por refusal", async () => {
     const c = collect();
     const r = await mk().runTurn({ conversation: conv(), history, userText: "/refuse pregunta", systemPrompt: "s", emit: c.emit });
     expect(r.ok).toBe(true);
-    expect(r.servedModel).toBe("anthropic.claude-opus-5-5");
+    expect(r.servedModel).toBe("anthropic.claude-opus-5-6");
     expect(r.fallbackReason).toBe("refusal");
-    expect(r.pin).toEqual({ model: "anthropic.claude-opus-5-5", reason: "refusal", until: null });
+    expect(r.pin).toEqual({ model: "anthropic.claude-opus-5-6", reason: "refusal", until: null });
     expect(c.events.some((e) => e.type === "fallback")).toBe(true);
   });
 
@@ -89,13 +89,13 @@ describe("ModelRouter", () => {
     expect(c.events.at(-1)).toEqual({ type: "refused", category: "bio" });
   });
 
-  it("sonnet: a classifier refusal on Sonnet 5.5 falls back to Sonnet 5 and pins it; a refusal by both is reported", async () => {
+  it("sonnet: a classifier refusal on Sonnet 5.6 falls back to Sonnet 5.5 and pins it; a refusal by both is reported", async () => {
     const c = collect();
     const r = await mk().runTurn({ conversation: conv({ modelAlias: "sonnet" }), history, userText: "/refuse x", systemPrompt: "s", emit: c.emit });
     expect(r.ok).toBe(true);
-    expect(r.servedModel).toBe("anthropic.claude-sonnet-5");
+    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-5");
     expect(r.fallbackReason).toBe("refusal");
-    expect(r.pin).toEqual({ model: "anthropic.claude-sonnet-5", reason: "refusal", until: null });
+    expect(r.pin).toEqual({ model: "anthropic.claude-sonnet-5-5", reason: "refusal", until: null });
     const d = collect();
     const all = await mk().runTurn({ conversation: conv({ modelAlias: "sonnet" }), history, userText: "/refuse-all x", systemPrompt: "s", emit: d.emit });
     expect(all.ok).toBe(false);
@@ -124,22 +124,22 @@ describe("ModelRouter", () => {
     expect(c.events.some((e) => e.type === "model_switched")).toBe(false);
   });
 
-  it("opus elegido y throttling: cae a Opus 5 por disponibilidad", async () => {
+  it("opus elegido y throttling: cae a Opus 5.5 por disponibilidad", async () => {
     const c = collect();
     const r = await mk().runTurn({ conversation: conv({ modelAlias: "opus" }), history, userText: "/throttle x", systemPrompt: "s", emit: c.emit });
     expect(r.ok).toBe(true);
-    expect(r.servedModel).toBe("anthropic.claude-opus-5");
+    expect(r.servedModel).toBe("anthropic.claude-opus-5-5");
     expect(r.pin?.reason).toBe("availability");
   });
 
-  it("sonnet: Sonnet 5.5 busy before any output → Sonnet 5 answers, with a soft pin", async () => {
+  it("sonnet: Sonnet 5.6 busy before any output → Sonnet 5.5 answers, with a soft pin", async () => {
     const c = collect();
     const r = await mk().runTurn({ conversation: conv({ modelAlias: "sonnet" }), history, userText: "/throttle x", systemPrompt: "s", emit: c.emit });
     expect(r.ok).toBe(true);
-    expect(r.servedModel).toBe("anthropic.claude-sonnet-5");
+    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-5");
     expect(r.fallbackReason).toBe("availability");
     expect(r.pin?.reason).toBe("availability");
-    expect(c.events).toContainEqual({ type: "model_switched", from: "anthropic.claude-sonnet-5-5", to: "anthropic.claude-sonnet-5", reason: "availability" });
+    expect(c.events).toContainEqual({ type: "model_switched", from: "anthropic.claude-sonnet-5-6", to: "anthropic.claude-sonnet-5-5", reason: "availability" });
   });
 
   it("sin primer evento: timeout de primer evento dispara el respaldo", async () => {
@@ -149,17 +149,17 @@ describe("ModelRouter", () => {
     expect(r.servedModel).toBe("anthropic.claude-fable-5-1");
   });
 
-  it("pin por refusal vigente: empieza directamente en Opus 5", async () => {
+  it("pin por refusal vigente: empieza directamente en Opus 5.6", async () => {
     const c = collect();
-    const r = await mk().runTurn({ conversation: conv({ pinnedModel: "anthropic.claude-opus-5-5", pinReason: "refusal" }), history, userText: "hola", systemPrompt: "s", emit: c.emit });
-    expect(c.events[0]).toEqual({ type: "message_start", model: "anthropic.claude-opus-5-5" });
-    expect(r.servedModel).toBe("anthropic.claude-opus-5-5");
+    const r = await mk().runTurn({ conversation: conv({ pinnedModel: "anthropic.claude-opus-5-6", pinReason: "refusal" }), history, userText: "hola", systemPrompt: "s", emit: c.emit });
+    expect(c.events[0]).toEqual({ type: "message_start", model: "anthropic.claude-opus-5-6" });
+    expect(r.servedModel).toBe("anthropic.claude-opus-5-6");
   });
 
   it("pin blando vencido: vuelve a Fable", async () => {
     const c = collect();
     const past = new Date(Date.now() - 60_000).toISOString();
-    const r = await mk().runTurn({ conversation: conv({ pinnedModel: "anthropic.claude-opus-5-5", pinReason: "availability", pinnedUntil: past }), history, userText: "hola", systemPrompt: "s", emit: c.emit });
+    const r = await mk().runTurn({ conversation: conv({ pinnedModel: "anthropic.claude-opus-5-6", pinReason: "availability", pinnedUntil: past }), history, userText: "hola", systemPrompt: "s", emit: c.emit });
     expect(r.servedModel).toBe("anthropic.claude-fable-5-2");
   });
 
@@ -204,7 +204,7 @@ describe("ModelRouter", () => {
   });
 });
 
-/** Provider that reports the Anthropic API's bare ids (`claude-sonnet-5-5`) instead of the catalog's `anthropic.` ids. */
+/** Provider that reports the Anthropic API's bare ids (`claude-sonnet-5-6`) instead of the catalog's `anthropic.` ids. */
 function bareIdProvider(): LlmProvider {
   return {
     stream(params): StreamHandle {
@@ -234,20 +234,20 @@ describe("ModelRouter: provider model ids", () => {
     const c = collect();
     const r = await mk({ provider: bareIdProvider() }).runTurn({ conversation: conv({ modelAlias: "sonnet" }), history, userText: "hola", systemPrompt: "s", emit: c.emit });
     expect(r.ok).toBe(true);
-    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-5");
+    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-6");
     expect(r.fallbackReason).toBeNull();
     expect(r.pin).toBeNull();
     expect(c.events.some((e) => e.type === "fallback")).toBe(false);
-    expect(c.events.at(-1)).toMatchObject({ type: "done", model: "anthropic.claude-sonnet-5-5", fallbackReason: null });
+    expect(c.events.at(-1)).toMatchObject({ type: "done", model: "anthropic.claude-sonnet-5-6", fallbackReason: null });
     expect(r.usage.estimatedUsd).toBeGreaterThan(0);
   });
 
   it("a stale pin holding the bare id resolves to the conversation's own model and is dropped", async () => {
     const c = collect();
-    const stale = conv({ modelAlias: "sonnet", pinnedModel: "claude-sonnet-5-5", pinReason: "refusal", pinnedUntil: null });
+    const stale = conv({ modelAlias: "sonnet", pinnedModel: "claude-sonnet-5-6", pinReason: "refusal", pinnedUntil: null });
     const r = await mk({ provider: bareIdProvider() }).runTurn({ conversation: stale, history, userText: "hola", systemPrompt: "s", emit: c.emit });
-    expect(c.events[0]).toEqual({ type: "message_start", model: "anthropic.claude-sonnet-5-5" });
-    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-5");
+    expect(c.events[0]).toEqual({ type: "message_start", model: "anthropic.claude-sonnet-5-6" });
+    expect(r.servedModel).toBe("anthropic.claude-sonnet-5-6");
     expect(r.pin).toBeNull();
   });
 });

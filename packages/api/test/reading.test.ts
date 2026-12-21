@@ -18,7 +18,7 @@ import type { Deps } from "../src/deps.js";
 
 const H = { "x-requested-with": "helixona", "content-type": "application/json" };
 const MiB = 1024 * 1024;
-const SONNET = "anthropic.claude-sonnet-5-5";
+const SONNET = "anthropic.claude-sonnet-5-6";
 
 async function samplePdf(pages: number, label = "Lab report"): Promise<Buffer> {
   const pdf = await PDFDocument.create();
@@ -284,12 +284,12 @@ describe("Large attachments in a conversation", () => {
     expect(events.findIndex((e) => e.event === "files")).toBeLessThan(events.findIndex((e) => e.event === "message_start"));
     expect(events.some((e) => e.event === "done")).toBe(true);
 
-    // 15 parts read by Sonnet 5.5, then one answer by the conversation's model.
+    // 15 parts read by Sonnet 5.6, then one answer by the conversation's model.
     const readerCalls = calls.filter((c) => range(c));
     expect(readerCalls).toHaveLength(15);
     expect(new Set(readerCalls.map((c) => c.model))).toEqual(new Set([SONNET]));
     const answer = calls.at(-1)!;
-    expect(answer.model).toBe("anthropic.claude-opus-5-5");
+    expect(answer.model).toBe("anthropic.claude-opus-5-6");
     const content = answer.messages.at(-1)!.content as Array<{ type: string; title?: string; context?: string; source: { type: string; data: string } }>;
     expect(content.map((b) => [b.type, b.title ?? null, b.source?.type ?? null])).toEqual([
       ["document", "Records 2019-2024.pdf", "text"],
@@ -303,7 +303,7 @@ describe("Large attachments in a conversation", () => {
     const stored = (await app.inject({ method: "GET", url: `/api/conversations/${conv.id}`, headers: { cookie } })).json();
     expect(stored.messages[0].attachments.map((a: { name: string; pages: number }) => [a.name, a.pages])).toEqual([["Records 2019-2024.pdf", 120], ["CBC March.pdf", 3], ["Lipids.pdf", 2]]);
     const day = new Date().toISOString().slice(0, 10);
-    expect(Object.keys((await repos.usage.get("dev-ana", day))!.byModel)).toEqual(expect.arrayContaining([SONNET, "anthropic.claude-opus-5-5"]));
+    expect(Object.keys((await repos.usage.get("dev-ana", day))!.byModel)).toEqual(expect.arrayContaining([SONNET, "anthropic.claude-opus-5-6"]));
     const readAudit = repos.audit.events.find((e) => e.action === "attachments_read")!;
     expect(readAudit).toMatchObject({ model: SONNET, meta: { files: 1, pages: 120, partsRead: 15, partsCached: 0, failedFiles: 0 } });
     expect(JSON.stringify(repos.audit.events)).not.toContain("Hemoglobin");

@@ -5,7 +5,7 @@ import { readsPageByPage } from "../lib/files";
 import type { ChatSseEvent, SseFiles } from "../lib/types";
 import { MessageBubble } from "./MessageBubble";
 
-const models = [{ alias: "opus", modelId: "anthropic.claude-opus-5-5", label: "Opus 5.5", description: "", costFactor: 2, available: true }];
+const models = [{ alias: "opus", modelId: "anthropic.claude-opus-5-6", label: "Opus 5.6", description: "", costFactor: 2, available: true }];
 const reading: SseFiles = {
   phase: "reading",
   files: [
@@ -32,7 +32,7 @@ describe("Large files read before the answer", () => {
     expect(last(s).files?.phase).toBe("checking");
     s = sse(s, { type: "files", data: reading });
     expect(last(s).files).toEqual(reading);
-    s = sse(s, { type: "message_start", data: { userMessageId: "u1", assistantMessageId: "a1", model: "anthropic.claude-opus-5-5" } });
+    s = sse(s, { type: "message_start", data: { userMessageId: "u1", assistantMessageId: "a1", model: "anthropic.claude-opus-5-6" } });
     s = sse(s, { type: "text_delta", data: { text: "Summary" } });
     expect(last(s).files).toEqual(reading);
     let t = sending();

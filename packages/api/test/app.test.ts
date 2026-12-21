@@ -124,15 +124,15 @@ describe("API", () => {
     const { cookie } = await login(app, "olga");
     const me = (await app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json();
     const conv = (await app.inject({ method: "POST", url: "/api/conversations", headers: { ...H, cookie }, payload: { modelAlias: "sonnet" } })).json();
-    expect(conv.modelId).toBe("anthropic.claude-sonnet-5-5");
-    // As stored before Sonnet 5.5: the page already shows the newest model for it.
+    expect(conv.modelId).toBe("anthropic.claude-sonnet-5-6");
+    // As stored before Sonnet 5.6: the page already shows the newest model for it.
     await repos.conversations.update(me.user.id, conv.id, { modelId: "anthropic.claude-sonnet-5" });
-    expect((await app.inject({ method: "GET", url: `/api/conversations/${conv.id}`, headers: { cookie } })).json().conversation.modelId).toBe("anthropic.claude-sonnet-5-5");
+    expect((await app.inject({ method: "GET", url: `/api/conversations/${conv.id}`, headers: { cookie } })).json().conversation.modelId).toBe("anthropic.claude-sonnet-5-6");
     const turn = await app.inject({ method: "POST", url: `/api/conversations/${conv.id}/messages`, headers: { ...H, cookie }, payload: { text: "Short letter" } });
     const events = parseSse(turn.body);
-    expect(events[0]).toMatchObject({ event: "message_start", data: { model: "anthropic.claude-sonnet-5-5" } });
-    expect(events.at(-1)).toMatchObject({ event: "done", data: { model: "anthropic.claude-sonnet-5-5", fallbackReason: null } });
-    expect((await repos.conversations.get(me.user.id, conv.id))!.modelId).toBe("anthropic.claude-sonnet-5-5");
+    expect(events[0]).toMatchObject({ event: "message_start", data: { model: "anthropic.claude-sonnet-5-6" } });
+    expect(events.at(-1)).toMatchObject({ event: "done", data: { model: "anthropic.claude-sonnet-5-6", fallbackReason: null } });
+    expect((await repos.conversations.get(me.user.id, conv.id))!.modelId).toBe("anthropic.claude-sonnet-5-6");
   });
 
   it("rechazo del clasificador: Fable → Opus 5 y la conversación queda fijada", async () => {
@@ -141,9 +141,9 @@ describe("API", () => {
     const turn = await app.inject({ method: "POST", url: `/api/conversations/${conv.id}/messages`, headers: { ...H, cookie }, payload: { text: "/refuse pregunta clínica" } });
     const events = parseSse(turn.body);
     expect(events.some((e) => e.event === "fallback")).toBe(true);
-    expect(events.at(-1)!.data["model"]).toBe("anthropic.claude-opus-5-5");
+    expect(events.at(-1)!.data["model"]).toBe("anthropic.claude-opus-5-6");
     const detail = (await app.inject({ method: "GET", url: `/api/conversations/${conv.id}`, headers: { cookie } })).json();
-    expect(detail.conversation.pinnedModel).toBe("anthropic.claude-opus-5-5");
+    expect(detail.conversation.pinnedModel).toBe("anthropic.claude-opus-5-6");
     expect(detail.conversation.pinReason).toBe("refusal");
   });
 
@@ -159,7 +159,7 @@ describe("API", () => {
   it("cuota diaria: al agotarse devuelve error quota_exceeded como evento", async () => {
     const { cookie } = await login(app, "elena");
     const conv = (await app.inject({ method: "POST", url: "/api/conversations", headers: { ...H, cookie }, payload: { modelAlias: "opus" } })).json();
-    await repos.usage.add("dev-elena", new Date().toISOString().slice(0, 10), "anthropic.claude-opus-5-5", { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, estimatedUsd: 5 });
+    await repos.usage.add("dev-elena", new Date().toISOString().slice(0, 10), "anthropic.claude-opus-5-6", { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, estimatedUsd: 5 });
     const turn = await app.inject({ method: "POST", url: `/api/conversations/${conv.id}/messages`, headers: { ...H, cookie }, payload: { text: "hola" } });
     const events = parseSse(turn.body);
     expect(events[0]!.event).toBe("error");

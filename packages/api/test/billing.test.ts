@@ -93,15 +93,15 @@ describe("Months and credits", () => {
     expect((await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: ana } })).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: staff } })).statusCode).toBe(403);
 
-    await repos.usage.add("dev-ana", "2026-10-01", "anthropic.claude-opus-5-5", usage);
-    await repos.usage.add("dev-ana", "2026-10-02", "anthropic.claude-opus-5-5", { ...usage, estimatedUsd: 2 });
-    await repos.usage.add("dev-bruno", "2026-10-02", "anthropic.claude-sonnet-5-5", { ...usage, estimatedUsd: 0.25 });
-    await repos.usage.add("dev-ana", "2026-09-10", "anthropic.claude-opus-5-5", { ...usage, estimatedUsd: 4 });
+    await repos.usage.add("dev-ana", "2026-10-01", "anthropic.claude-opus-5-6", usage);
+    await repos.usage.add("dev-ana", "2026-10-02", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 2 });
+    await repos.usage.add("dev-bruno", "2026-10-02", "anthropic.claude-sonnet-5-6", { ...usage, estimatedUsd: 0.25 });
+    await repos.usage.add("dev-ana", "2026-09-10", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 4 });
     const r1 = (await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: carlos } })).json();
     expect(r1.months).toHaveLength(12);
     expect(r1.months[0]).toMatchObject({ month: "2026-10", turns: 3, inputTokens: 3000, outputTokens: 300, estimatedUsd: 3.75 });
     expect(r1.months[0].byUser.map((u: { userId: string; estimatedUsd: number }) => [u.userId, u.estimatedUsd])).toEqual([["dev-ana", 3.5], ["dev-bruno", 0.25]]);
-    expect(r1.months[0].byModel).toEqual({ "anthropic.claude-opus-5-5": { turns: 2, estimatedUsd: 3.5 }, "anthropic.claude-sonnet-5-5": { turns: 1, estimatedUsd: 0.25 } });
+    expect(r1.months[0].byModel).toEqual({ "anthropic.claude-opus-5-6": { turns: 2, estimatedUsd: 3.5 }, "anthropic.claude-sonnet-5-6": { turns: 1, estimatedUsd: 0.25 } });
     expect(r1.months[1]).toMatchObject({ month: "2026-09", turns: 1, estimatedUsd: 4 });
     expect(r1.credits).toBeNull();
     expect(r1.remaining).toBeNull();
@@ -126,9 +126,9 @@ describe("Months and credits", () => {
   it("without the Admin API key, what is left comes from the assistant's own estimate", async () => {
     const { app, repos } = await makeApp(null);
     const carlos = await login(app, "carlos", "admin");
-    await repos.usage.add("dev-ana", "2026-09-14", "anthropic.claude-opus-5-5", { ...usage, estimatedUsd: 100 });
-    await repos.usage.add("dev-ana", "2026-09-15", "anthropic.claude-opus-5-5", { ...usage, estimatedUsd: 4 });
-    await repos.usage.add("dev-ana", "2026-10-02", "anthropic.claude-opus-5-5", { ...usage, estimatedUsd: 1.5 });
+    await repos.usage.add("dev-ana", "2026-09-14", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 100 });
+    await repos.usage.add("dev-ana", "2026-09-15", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 4 });
+    await repos.usage.add("dev-ana", "2026-10-02", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 1.5 });
     await app.inject({ method: "PUT", url: "/api/admin/billing/credits", headers: { ...H, cookie: carlos }, payload: { purchasedUsd: 100, asOf: "2026-09-15" } });
     const r = (await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: carlos } })).json();
     expect(r.anthropic).toEqual({ configured: false, months: [], sinceAnchorUsd: null, fetchedAt: null, error: null });

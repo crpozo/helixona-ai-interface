@@ -89,12 +89,12 @@ test.describe("Conversations", () => {
 
     // Changing the model applies to the next reply.
     await page.locator("#chat-model").click();
-    await page.getByRole("option", { name: /Sonnet 5.5/ }).click();
+    await page.getByRole("option", { name: /Sonnet 5.6/ }).click();
     await box.fill("Third question");
     await box.press("Enter");
     await expect(page.locator(".msg-assistant")).toHaveCount(3);
-    await expect(page.locator(".msg-assistant").nth(2).locator(".badge-model")).toHaveText("Sonnet 5.5");
-    await expect(page.locator(".msg-assistant").nth(2)).toContainText("claude-sonnet-5-5");
+    await expect(page.locator(".msg-assistant").nth(2).locator(".badge-model")).toHaveText("Sonnet 5.6");
+    await expect(page.locator(".msg-assistant").nth(2)).toContainText("claude-sonnet-5-6");
     await expect(page.locator(".composer-stop")).toHaveCount(0);
 
     // The sidebar row: rename, then the title everywhere.

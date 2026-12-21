@@ -56,7 +56,7 @@ documents only. No real patient information.**
    Nothing in the application needs to change: every API feature the assistant uses (Messages API,
    streaming, adaptive thinking, effort, prompt caching, PDFs sent inline) is on Anthropic's list of
    HIPAA-eligible features. Long PDFs are read with the same Messages API, a few pages per request;
-   the Files API is not used. Claude Fable 5.2 requires 30-day retention, which HIPAA readiness
+   the Files API is not used. Claude Fable 5.2 and Claude Opus 5.6 require 30-day retention, which HIPAA readiness
    allows; zero data retention is not needed and not required.
 
 3. **Vendor BAA.** If the IT vendor keeps administrator access to the AWS account, the Claude
@@ -164,7 +164,7 @@ HIPAA is mostly about how the organization operates. The clinic needs, at minimu
   after the retention period (chats imported from Claude.ai as a backup are kept until deleted by
   hand).
 - **At Anthropic:** prompts and responses are processed under the BAA and Anthropic's HIPAA
-  readiness safeguards (30-day retention for Claude Fable 5.2). Anthropic does not train on this
+  readiness safeguards (30-day retention for Claude Fable 5.2 and Claude Opus 5.6). Anthropic does not train on this
   data.
 - **Never:** application logs, audit records, CloudWatch metrics, WAF logs (the paths that carry
   free text in the body, `/api/conversations`, `/api/import/` and `/api/projects`, are excluded
@@ -364,7 +364,7 @@ parts, as described under "ZIP archives" below.
 - **Sent whole** when they fit one request: up to 15 MB and 100 pages per file, 19 MB and 150 pages
   per message together with the project's files. The model sees the pages as they are.
 - **Read page by page** otherwise. The server splits the PDF into parts of about 8 pages and asks
-  Claude Sonnet 5.5 to transcribe each part (every value, date, unit, reference range and flag, marked
+  Claude Sonnet 5.6 to transcribe each part (every value, date, unit, reference range and flag, marked
   with its page number), then gives the answering model the transcription instead of the file. The
   chat shows a line per file with its progress while this happens, and a one-line summary above the
   answer. Values in a transcription are copied from page images: the answering model is told to
@@ -380,7 +380,7 @@ The Files API is not used, so no file is stored at Anthropic beyond the retentio
 
 The audit log records `attachments_read` with the number of files, pages and parts, the model and
 the cost, never file names or content. The cost of reading counts toward the person's daily quota
-(roughly $1 to $2 per 100 scanned pages with Claude Sonnet 5.5). The API task has 1 vCPU and 4 GB of
+(roughly $1 to $2 per 100 scanned pages with Claude Sonnet 5.6). The API task has 1 vCPU and 4 GB of
 memory so that large files can be opened in memory; nothing is written to the container's disk.
 
 ### ZIP archives
@@ -455,8 +455,8 @@ cashed and a tab of the checks never cashed".
 
 ## Models
 
-Each choice in the model picker always points to the newest model of its line: Claude Haiku 5.5, Claude Sonnet 5.5,
-Claude Opus 5.5 and Claude Fable 5.2. When Anthropic releases a newer one, the catalog changes in one
+Each choice in the model picker always points to the newest model of its line: Claude Haiku 5.5, Claude Sonnet 5.6,
+Claude Opus 5.6 and Claude Fable 5.2. When Anthropic releases a newer one, the catalog changes in one
 place and existing conversations move to it on their next message. The previous generation (Claude
 Sonnet 5, Claude Opus 5) is used only as a fallback: when the newest model's safety classifier
 declines a clinical question by mistake, or while a new model is not yet enabled for the clinic's

@@ -7,13 +7,13 @@ import trainingQuiz from "./training-quiz.json";
 
 const MODELS = [
   { alias: "haiku", modelId: "anthropic.claude-haiku-5-5", label: "Haiku 5.5", description: "Fastest and cheapest: quick questions, short drafts, simple edits", costFactor: 0.05, available: true },
-  { alias: "sonnet", modelId: "anthropic.claude-sonnet-5-5", label: "Sonnet 5.5", description: "Fast and economical: translations, letters, short summaries", costFactor: 1, available: true },
-  { alias: "opus", modelId: "anthropic.claude-opus-5-5", label: "Opus 5.5", description: "Recommended balance for everyday work", costFactor: 2, available: true },
+  { alias: "sonnet", modelId: "anthropic.claude-sonnet-5-6", label: "Sonnet 5.6", description: "Fast and economical: translations, letters, short summaries", costFactor: 1, available: true },
+  { alias: "opus", modelId: "anthropic.claude-opus-5-6", label: "Opus 5.6", description: "Recommended balance for everyday work", costFactor: 2, available: true },
   { alias: "fable", modelId: "anthropic.claude-fable-5-2", label: "Fable 5.2", description: "Maximum capability for difficult tasks and long documents (slower and more expensive)", costFactor: 5, available: true },
   { alias: "anthropic.claude-opus-5", modelId: "anthropic.claude-opus-5", label: "Opus 5", description: "Fallback only", costFactor: 0, available: false },
 ];
-const PRICES: Record<string, [number, number]> = { "anthropic.claude-sonnet-5-5": [2, 10], "anthropic.claude-sonnet-5": [2, 10], "anthropic.claude-opus-5-5": [4, 20], "anthropic.claude-fable-5-2": [8, 40], "anthropic.claude-fable-5-1": [10, 50], "anthropic.claude-opus-5": [5, 25] };
-const FALLBACK: Record<string, string | undefined> = { "anthropic.claude-fable-5-2": "anthropic.claude-fable-5-1", "anthropic.claude-fable-5-1": "anthropic.claude-opus-5-5", "anthropic.claude-opus-5-5": "anthropic.claude-opus-5" };
+const PRICES: Record<string, [number, number]> = { "anthropic.claude-sonnet-5-6": [2, 10], "anthropic.claude-sonnet-5": [2, 10], "anthropic.claude-opus-5-6": [4, 20], "anthropic.claude-fable-5-2": [8, 40], "anthropic.claude-fable-5-1": [10, 50], "anthropic.claude-opus-5": [5, 25] };
+const FALLBACK: Record<string, string | undefined> = { "anthropic.claude-fable-5-2": "anthropic.claude-fable-5-1", "anthropic.claude-fable-5-1": "anthropic.claude-opus-5-6", "anthropic.claude-opus-5-6": "anthropic.claude-opus-5" };
 
 const AGREEMENTS = [
   { id: "aws-baa", vendor: "Amazon Web Services", title: "AWS Business Associate Addendum", since: "2026-09-22", status: "Accepted by the account owner on September 22, 2026", reference: "AWS Artifact (account 148274106093), Agreements, AWS Business Associate Addendum", url: "https://console.aws.amazon.com/artifact/home#/agreements", note: "Covers the HIPAA-eligible AWS services the assistant runs on (Appendix A of the risk analysis)." },
@@ -47,23 +47,23 @@ const state = {
 
 function seed() {
   const c1: Conv = {
-    id: id(), title: "Sample · appointment reminder letter", modelAlias: "opus", modelId: "anthropic.claude-opus-5-5", pinnedModel: null, pinReason: null,
+    id: id(), title: "Sample · appointment reminder letter", modelAlias: "opus", modelId: "anthropic.claude-opus-5-6", pinnedModel: null, pinReason: null,
     createdAt: "2026-09-12T14:02:00Z", updatedAt: "2026-09-12T14:05:00Z", messageCount: 2, messages: [],
   };
   c1.messages.push(
     { id: id(), role: "user", content: [{ type: "text", text: "Write a short letter reminding a patient of their follow-up appointment next Tuesday at 10:00 AM and asking them to bring their latest lab results." }], model: null, fallbackReason: null, stopReason: null, usage: null, createdAt: "2026-09-12T14:02:10Z" },
-    { id: id(), role: "assistant", content: [{ type: "text", text: "**Subject: Follow-up appointment reminder**\n\nDear patient,\n\nThis is a reminder that you have a follow-up appointment on **Tuesday at 10:00 AM** at our clinic. Please bring your **most recent lab results** so we can review them during your visit.\n\nIf you need to reschedule, please call us and we will be happy to help.\n\nSincerely,\nThe Helixona Team\n\n---\n*Check the patient's name and the date before sending.*" }], model: "anthropic.claude-opus-5-5", fallbackReason: null, stopReason: "end_turn", usage: { inputTokens: 812, outputTokens: 190, cacheReadTokens: 640, cacheWriteTokens: 0, estimatedUsd: 0.0089 }, createdAt: "2026-09-12T14:02:24Z" },
+    { id: id(), role: "assistant", content: [{ type: "text", text: "**Subject: Follow-up appointment reminder**\n\nDear patient,\n\nThis is a reminder that you have a follow-up appointment on **Tuesday at 10:00 AM** at our clinic. Please bring your **most recent lab results** so we can review them during your visit.\n\nIf you need to reschedule, please call us and we will be happy to help.\n\nSincerely,\nThe Helixona Team\n\n---\n*Check the patient's name and the date before sending.*" }], model: "anthropic.claude-opus-5-6", fallbackReason: null, stopReason: "end_turn", usage: { inputTokens: 812, outputTokens: 190, cacheReadTokens: 640, cacheWriteTokens: 0, estimatedUsd: 0.0089 }, createdAt: "2026-09-12T14:02:24Z" },
   );
   const c2: Conv = {
-    id: id(), title: "Sample · plain-language instructions", modelAlias: "sonnet", modelId: "anthropic.claude-sonnet-5-5", pinnedModel: null, pinReason: null,
+    id: id(), title: "Sample · plain-language instructions", modelAlias: "sonnet", modelId: "anthropic.claude-sonnet-5-6", pinnedModel: null, pinReason: null,
     createdAt: "2026-09-11T20:40:00Z", updatedAt: "2026-09-11T20:41:00Z", messageCount: 2, messages: [],
   };
   c2.messages.push(
     { id: id(), role: "user", content: [{ type: "text", text: "Rewrite these instructions in plain language for a patient: \"Take the medication with food, once daily, for 14 days. Discontinue and contact the clinic if dizziness occurs.\"" }], model: null, fallbackReason: null, stopReason: null, usage: null, createdAt: "2026-09-11T20:40:05Z" },
-    { id: id(), role: "assistant", content: [{ type: "text", text: "\"Take your medicine with food once a day for 14 days. If you feel dizzy, stop taking it and call the clinic.\"" }], model: "anthropic.claude-sonnet-5-5", fallbackReason: null, stopReason: "end_turn", usage: { inputTokens: 740, outputTokens: 42, cacheReadTokens: 600, cacheWriteTokens: 0, estimatedUsd: 0.0007 }, createdAt: "2026-09-11T20:40:09Z" },
+    { id: id(), role: "assistant", content: [{ type: "text", text: "\"Take your medicine with food once a day for 14 days. If you feel dizzy, stop taking it and call the clinic.\"" }], model: "anthropic.claude-sonnet-5-6", fallbackReason: null, stopReason: "end_turn", usage: { inputTokens: 740, outputTokens: 42, cacheReadTokens: 600, cacheWriteTokens: 0, estimatedUsd: 0.0007 }, createdAt: "2026-09-11T20:40:09Z" },
   );
   state.conversations.push(c1, c2);
-  state.usage.push({ userId: "u-ana", day: today(), turns: 14, inputTokens: 21040, outputTokens: 5120, estimatedUsd: 0.31, byModel: { "anthropic.claude-opus-5-5": { turns: 9, estimatedUsd: 0.22 }, "anthropic.claude-sonnet-5": { turns: 5, estimatedUsd: 0.09 } } });
+  state.usage.push({ userId: "u-ana", day: today(), turns: 14, inputTokens: 21040, outputTokens: 5120, estimatedUsd: 0.31, byModel: { "anthropic.claude-opus-5-6": { turns: 9, estimatedUsd: 0.22 }, "anthropic.claude-sonnet-5": { turns: 5, estimatedUsd: 0.09 } } });
   state.usage.push({ userId: "u-luis", day: today(), turns: 6, inputTokens: 9800, outputTokens: 2400, estimatedUsd: 0.41, byModel: { "anthropic.claude-fable-5-1": { turns: 6, estimatedUsd: 0.41 } } });
 }
 function today() { return now().slice(0, 10); }

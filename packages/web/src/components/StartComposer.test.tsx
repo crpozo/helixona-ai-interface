@@ -6,7 +6,7 @@ import { StartComposer } from "./StartComposer";
 
 vi.mock("../lib/api", () => ({ ApiError: class ApiError extends Error {} }));
 
-const models: CatalogModel[] = [{ alias: "sonnet", modelId: "anthropic.claude-sonnet-5-5", label: "Sonnet", description: "", costFactor: 1, available: true }];
+const models: CatalogModel[] = [{ alias: "sonnet", modelId: "anthropic.claude-sonnet-5-6", label: "Sonnet", description: "", costFactor: 1, available: true }];
 const limits = { maxMb: 100, maxPerMessage: 20 };
 const csv = new File(["Patient,Amount\nAna,$10.00\n"], "Checks.csv", { type: "text/csv" });
 const withFiles = (files: File[]) => ({ dataTransfer: { types: ["Files"], files, dropEffect: "none" } });

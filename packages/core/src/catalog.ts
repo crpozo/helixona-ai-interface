@@ -70,22 +70,26 @@ export const DEFAULT_CATALOG: Catalog = CatalogSchema.parse({
   models: [
     // Claude Haiku 5.5: the cheapest and fastest ($0.10 / $0.50 per million up to 100K-token prompts; the
     // estimate here uses those rates). Its safety classifiers have no server-side fallback, so a refusal
-    // and an outage both go to Sonnet 5.5.
-    { alias: "haiku", modelId: "anthropic.claude-haiku-5-5", label: "Haiku 5.5", description: "Fastest, for quick questions", costFactor: 0.05, priceInPerM: 0.1, priceOutPerM: 0.5, priceCacheReadPerM: 0.01, priceCacheWritePerM: 0.125, refusalFallbacks: ["anthropic.claude-sonnet-5-5"], availabilityFallbacks: ["anthropic.claude-sonnet-5-5"] },
-    // Claude Sonnet 5.5: same price as Sonnet 5; its classifiers decline in more categories (bio and
-    // general_harms among them), so a medical false positive falls back to Sonnet 5, which also covers
-    // availability until the organization has access to the new model.
-    { alias: "sonnet", modelId: "anthropic.claude-sonnet-5-5", label: "Sonnet 5.5", description: "Fast, for everyday writing", costFactor: 1, priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.2, priceCacheWritePerM: 2.5, refusalFallbacks: ["anthropic.claude-sonnet-5"], availabilityFallbacks: ["anthropic.claude-sonnet-5"] },
-    // Claude Opus 5.5: thinking is always on (effort is the control) and the safety classifiers are
-    // broader than Opus 5's (bio joins cyber), so a medical false positive falls back to Opus 5. Opus 5
-    // also covers availability until every organization has access to the new model.
-    { alias: "opus", modelId: "anthropic.claude-opus-5-5", label: "Opus 5.5", description: "Recommended for most work", costFactor: 2, priceInPerM: 4, priceOutPerM: 20, priceCacheReadPerM: 0.2, priceCacheWritePerM: 5, refusalFallbacks: ["anthropic.claude-opus-5"], availabilityFallbacks: ["anthropic.claude-opus-5"] },
+    // and an outage both go to Sonnet 5.6.
+    { alias: "haiku", modelId: "anthropic.claude-haiku-5-5", label: "Haiku 5.5", description: "Fastest, for quick questions", costFactor: 0.05, priceInPerM: 0.1, priceOutPerM: 0.5, priceCacheReadPerM: 0.01, priceCacheWritePerM: 0.125, refusalFallbacks: ["anthropic.claude-sonnet-5-6"], availabilityFallbacks: ["anthropic.claude-sonnet-5-6"] },
+    // Claude Sonnet 5.6: same price as Sonnet 5.5 (cache reads are cheaper, $0.10). Thinking cannot be
+    // turned off and the default effort is medium, so effort is always sent. A declined answer or an
+    // outage goes to Sonnet 5.5 first, then Sonnet 5; the earlier models do not read its thinking blocks,
+    // which the API drops without an error.
+    { alias: "sonnet", modelId: "anthropic.claude-sonnet-5-6", label: "Sonnet 5.6", description: "Fast, for everyday writing", costFactor: 1, priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.1, priceCacheWritePerM: 2.5, refusalFallbacks: ["anthropic.claude-sonnet-5-5", "anthropic.claude-sonnet-5"], availabilityFallbacks: ["anthropic.claude-sonnet-5-5", "anthropic.claude-sonnet-5"] },
+    // Claude Opus 5.6: same price as Opus 5.5; thinking is always on (effort is the control). It requires
+    // 30-day data retention, like Fable 5.2. A declined answer or an outage goes to Opus 5.5 first (also
+    // while the organization's access to the new model settles), then Opus 5.
+    { alias: "opus", modelId: "anthropic.claude-opus-5-6", label: "Opus 5.6", description: "Recommended for most work", costFactor: 2, priceInPerM: 4, priceOutPerM: 20, priceCacheReadPerM: 0.2, priceCacheWritePerM: 5, refusalFallbacks: ["anthropic.claude-opus-5-5", "anthropic.claude-opus-5"], availabilityFallbacks: ["anthropic.claude-opus-5-5", "anthropic.claude-opus-5"] },
     // Claude Fable 5.2: the current Fable, cheaper than 5.1 ($8 / $40). Its history-editing check applies to
     // every account; the provider already asks for mismatched thinking blocks to be dropped, not refused.
-    { alias: "fable", modelId: "anthropic.claude-fable-5-2", label: "Fable 5.2", description: "Most capable, for hard tasks (slower)", costFactor: 4, priceInPerM: 8, priceOutPerM: 40, priceCacheReadPerM: 0.2, priceCacheWritePerM: 10, refusalFallbacks: ["anthropic.claude-opus-5-5"], availabilityFallbacks: ["anthropic.claude-fable-5-1", "anthropic.claude-opus-5-5"] },
+    // Opus 5.6 reads its thinking blocks, so a fallback there keeps the reasoning.
+    { alias: "fable", modelId: "anthropic.claude-fable-5-2", label: "Fable 5.2", description: "Most capable, for hard tasks (slower)", costFactor: 4, priceInPerM: 8, priceOutPerM: 40, priceCacheReadPerM: 0.2, priceCacheWritePerM: 10, refusalFallbacks: ["anthropic.claude-opus-5-6"], availabilityFallbacks: ["anthropic.claude-fable-5-1", "anthropic.claude-opus-5-6"] },
   ],
   fallbackModels: [
+    { modelId: "anthropic.claude-sonnet-5-5", label: "Sonnet 5.5", priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.2, priceCacheWritePerM: 2.5 },
     { modelId: "anthropic.claude-sonnet-5", label: "Sonnet 5", priceInPerM: 2, priceOutPerM: 10, priceCacheReadPerM: 0.2, priceCacheWritePerM: 2.5 },
+    { modelId: "anthropic.claude-opus-5-5", label: "Opus 5.5", priceInPerM: 4, priceOutPerM: 20, priceCacheReadPerM: 0.2, priceCacheWritePerM: 5 },
     { modelId: "anthropic.claude-opus-5", label: "Opus 5", priceInPerM: 5, priceOutPerM: 25, priceCacheReadPerM: 0.5, priceCacheWritePerM: 6.25 },
     { modelId: "anthropic.claude-fable-5-1", label: "Fable 5.1", priceInPerM: 10, priceOutPerM: 50, priceCacheReadPerM: 0.25, priceCacheWritePerM: 12.5 },
   ],
