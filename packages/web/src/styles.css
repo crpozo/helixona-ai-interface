@@ -2074,6 +2074,12 @@ td {
 .model-menu {
   padding: 0.35rem;
 }
+/* The list keeps a fixed height and scrolls inside the menu when a vendor has many models. */
+.model-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .model-option {
   display: flex;
   align-items: center;
@@ -3991,9 +3997,16 @@ td {
   margin: 0.1rem 0.1rem 0.35rem;
   border-radius: 10px;
   background: var(--surface-2);
+  /* More vendors than fit: the tabs scroll sideways instead of wrapping or squeezing. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.model-tabs::-webkit-scrollbar {
+  display: none;
 }
 .model-tab {
-  flex: 1;
+  flex: 1 0 auto;
+  white-space: nowrap;
   padding: 0.35rem 0.5rem;
   border: 0;
   border-radius: 8px;

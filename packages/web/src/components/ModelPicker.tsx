@@ -17,14 +17,22 @@ interface Props {
  * The model picker, like Claude's: a quiet button with the model's name, and a list with each model's
  * name and a short line on what it is for (which also says whether it is cheap or expensive).
  */
+/** Vendor names by the prefix of the model id. A prefix not listed here shows capitalized, so a new vendor needs no change. */
+const VENDOR_NAMES: Record<string, string> = { anthropic: "Claude", openai: "OpenAI" };
+
 /** Who serves a model, from its id: one tab per vendor when the list mixes them. */
 function vendorOf(m: { modelId: string }): string {
-  return m.modelId.startsWith("openai.") ? "OpenAI" : "Claude";
+  const prefix = m.modelId.includes(".") ? m.modelId.slice(0, m.modelId.indexOf(".")) : "anthropic";
+  return VENDOR_NAMES[prefix] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
 }
+
+const ROW_HEIGHT = 56;
+/** Rows shown before the list scrolls: the menu keeps its size however many models a vendor has. */
+const MAX_ROWS = 6;
 
 export function ModelPicker({ id, label, models, value, onChange, disabled, title }: Props) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean; listHeight: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const current = models.find((m) => m.alias === value) ?? models[0];
@@ -33,13 +41,19 @@ export function ModelPicker({ id, label, models, value, onChange, disabled, titl
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
     const width = 300;
-    // The menu shows one vendor at a time: its tallest list, plus the tabs when there are two.
-    const perVendor = Math.max(...["Claude", "OpenAI"].map((v) => models.filter((m) => vendorOf(m) === v).length));
-    const height = perVendor * 52 + 16 + (new Set(models.map(vendorOf)).size > 1 ? 44 : 0);
+    // The menu shows one vendor at a time and is as tall as its longest list, so switching tabs does not
+    // move it; past MAX_ROWS, or on a short screen, the list scrolls inside the menu.
+    const names = [...new Set(models.map(vendorOf))];
+    const perVendor = Math.max(1, ...names.map((v) => models.filter((m) => vendorOf(m) === v).length));
+    const chrome = 16 + (names.length > 1 ? 44 : 0);
+    const room = Math.max(r.top, window.innerHeight - r.bottom) - 12 - chrome;
+    const wanted = Math.min(perVendor, MAX_ROWS) * ROW_HEIGHT;
+    const listHeight = wanted > room ? Math.max(ROW_HEIGHT * 2, room) : wanted;
+    const height = listHeight + chrome;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
     // Above the button when it sits at the foot of the page (the composer), below otherwise.
     const up = r.bottom + 4 + height > window.innerHeight;
-    setPos({ top: up ? Math.max(8, r.top - 4 - height) : r.bottom + 4, left, up });
+    setPos({ top: up ? Math.max(8, r.top - 4 - height) : r.bottom + 4, left, up, listHeight });
   }, [open, models.length]);
 
   useEffect(() => {
@@ -70,6 +84,11 @@ export function ModelPicker({ id, label, models, value, onChange, disabled, titl
     if (open && current) setTab(vendorOf(current));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = vendors.length > 1 ? models.filter((m) => vendorOf(m) === tab) : models;
+  // In a long list the chosen model is in view when the menu opens.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>(".model-option.selected")?.scrollIntoView?.({ block: "nearest" });
+  }, [open, tab, pos]);
   return (
     <>
       <button ref={btn} id={id} type="button" className={`model-switch${open ? " open" : ""}`} aria-label={`${label}: ${current?.label ?? ""}`} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} title={title} onClick={() => setOpen((v) => !v)}>
@@ -89,7 +108,7 @@ export function ModelPicker({ id, label, models, value, onChange, disabled, titl
                 ))}
               </div>
             )}
-            <div role="listbox" aria-label={label}>
+            <div ref={list} className="model-list" role="listbox" aria-label={label} style={{ maxHeight: pos.listHeight }}>
               {shown.map((m) => (
                 <button
                   key={m.alias}
