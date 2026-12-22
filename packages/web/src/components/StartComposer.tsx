@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { rememberModel, rememberedModel } from "../lib/modelChoice";
 import { createPortal } from "react-dom";
 import type { CatalogModel } from "../lib/types";
 import { ApiError } from "../lib/api";
@@ -15,6 +16,8 @@ export interface StartAttachmentLimits {
 interface Props {
   models: CatalogModel[];
   defaultAlias: string;
+  /** Whose choice of model to remember, and for which place (a project id, or "home"). Without it the composer always starts on the default. */
+  remember?: { userId: string; place: string };
   /** Upload limits when files may travel with the first message; null when uploads are off. */
   attachments?: StartAttachmentLimits | null;
   /** Starts a conversation with its first message and files; resolves once it exists. */
@@ -33,10 +36,16 @@ function errMsg(e: unknown): string {
  * project. The first message (and any files picked here) creates the conversation with the chosen
  * model and sends it.
  */
-export function StartComposer({ models, defaultAlias, attachments = null, onStart, placeholder = "How can I help you today?", dropZone }: Props) {
+export function StartComposer({ models, defaultAlias, remember, attachments = null, onStart, placeholder = "How can I help you today?", dropZone }: Props) {
   const available = models.filter((m) => m.available);
   const [text, setText] = useState("");
-  const [alias, setAlias] = useState(() => (available.some((m) => m.alias === defaultAlias) ? defaultAlias : (available[0]?.alias ?? defaultAlias)));
+  const allowed = available.map((m) => m.alias);
+  const [alias, setAliasState] = useState(() => (remember ? rememberedModel(remember.userId, remember.place, allowed, defaultAlias) : allowed.includes(defaultAlias) ? defaultAlias : (allowed[0] ?? defaultAlias)));
+  // The choice sticks: the next conversation here, and anywhere the person has not chosen yet, starts on it.
+  const setAlias = (next: string) => {
+    setAliasState(next);
+    if (remember) rememberModel(remember.userId, remember.place, next);
+  };
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

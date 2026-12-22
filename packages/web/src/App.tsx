@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { rememberModel } from "./lib/modelChoice";
 import {
   ApiError,
   createAttachment,
@@ -358,6 +359,8 @@ export function App() {
     if (!selected) return;
     try {
       const updated = await updateConversation(selected.id, { modelAlias: alias });
+      // A model chosen inside a conversation is also where the next one in that place starts.
+      if (me) rememberModel(me.user.id, updated.projectId ?? "home", alias);
       setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
       setSelected(updated);
     } catch (e) {
@@ -675,7 +678,7 @@ export function App() {
                   <p className="eyebrow">{brand.productName}</p>
                   <h1>Hello, {me.user.name}</h1>
                   <p className="muted home-lead">What are you working on today?</p>
-                  <StartComposer models={me.catalog.models} defaultAlias={me.catalog.defaultAlias} attachments={me.limits.attachments?.enabled ? me.limits.attachments : null} placeholder="Write a message…" onStart={(text, alias, files) => startInProject(null, text, alias, files)} dropZone={homeRef} />
+                  <StartComposer models={me.catalog.models} defaultAlias={me.catalog.defaultAlias} remember={{ userId: me.user.id, place: "home" }} attachments={me.limits.attachments?.enabled ? me.limits.attachments : null} placeholder="Write a message…" onStart={(text, alias, files) => startInProject(null, text, alias, files)} dropZone={homeRef} />
                   <p className="muted small home-hint">Patient information stays in this assistant; review every answer before you use it.</p>
                 </div>
               </div>

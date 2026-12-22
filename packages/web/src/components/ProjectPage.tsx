@@ -329,7 +329,7 @@ export function ProjectPage({ project, conversations, models, defaultAlias, maxM
 
       <div className="project-grid">
         <div className="project-main drop-zone" ref={mainRef}>
-          <StartComposer models={models} defaultAlias={defaultAlias} attachments={attachments} onStart={onStartConversation} dropZone={mainRef} />
+          <StartComposer key={project.id} models={models} defaultAlias={defaultAlias} remember={{ userId: meId, place: project.id }} attachments={attachments} onStart={onStartConversation} dropZone={mainRef} />
 
           <section className="project-recents" aria-labelledby="proj-recents">
             <h2 id="proj-recents" className="section-label">
