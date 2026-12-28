@@ -51,8 +51,8 @@ async function login(app: FastifyInstance, username = "ana", role = "staff") {
 }
 
 describe("API", () => {
-  let app: FastifyInstance; let repos: ReturnType<typeof memoryRepos>;
-  beforeAll(async () => { ({ app, repos } = await makeApp()); });
+  let app: FastifyInstance; let repos: ReturnType<typeof memoryRepos>; let deps: Deps;
+  beforeAll(async () => { ({ app, repos, deps } = await makeApp()); });
   afterAll(async () => { await app.close(); });
 
   it("health y cabeceras de seguridad", async () => {
@@ -189,6 +189,19 @@ describe("API", () => {
     const adm = await login(app, "irene", "admin");
     const created = await app.inject({ method: "POST", url: "/api/admin/users", headers: { ...H, cookie: adm.cookie }, payload: { email: "nuevo@clinica.test", name: "Nuevo", role: "staff" } });
     expect(created.statusCode).toBe(201);
+    // The same person again, typed with capitals: said plainly, with the name the account is under.
+    const again = await app.inject({ method: "POST", url: "/api/admin/users", headers: { ...H, cookie: adm.cookie }, payload: { email: "Nuevo@Clinica.test", name: "Otra", role: "staff" } });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error).toMatchObject({ code: "already_exists", message: expect.stringContaining("under the name Nuevo") });
+    // A directory failure is reported by its code, not as an internal error.
+    const directory = deps.directory;
+    const realCreate = directory.create.bind(directory);
+    directory.create = async () => { throw Object.assign(new Error("secret detail"), { name: "LimitExceededException" }); };
+    const limited = await app.inject({ method: "POST", url: "/api/admin/users", headers: { ...H, cookie: adm.cookie }, payload: { email: "otro@clinica.test", name: "Otro", role: "staff" } });
+    directory.create = realCreate;
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json().error.code).toBe("directory_busy");
+    expect(JSON.stringify(limited.json())).not.toContain("secret detail");
     const dis = await app.inject({ method: "POST", url: `/api/admin/users/dev-hugo/disable`, headers: { ...H, cookie: adm.cookie } });
     expect(dis.json()).toEqual({ ok: true });
     expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: staff.cookie } })).statusCode).toBe(401);

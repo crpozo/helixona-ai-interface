@@ -49,7 +49,23 @@ export function registerAdminRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/admin/users", { preHandler: admin }, async (req, reply) => {
     const body = z.object({ email: z.string().email().max(120), name: z.string().trim().min(1).max(80), role: z.enum(["staff", "admin"]) }).safeParse(req.body);
     if (!body.success) return apiError(reply, 400, "bad_request", "Invalid request");
-    const u = await deps.directory.create(body.data);
+    // Sign-in is by email whatever its capitals, so the account is stored in lower case.
+    const input = { ...body.data, email: body.data.email.trim().toLowerCase() };
+    const existing = (await deps.directory.list()).find((x) => x.email.toLowerCase() === input.email);
+    if (existing) return apiError(reply, 409, "already_exists", `An account with this email already exists${existing.name ? `, under the name ${existing.name}` : ""}${existing.enabled ? "" : " (disabled)"}. Find it in the list below.`);
+    let u;
+    try {
+      u = await deps.directory.create(input);
+    } catch (e) {
+      // The directory's error name only (a code); never its message.
+      const name = (e as { name?: string }).name ?? "error";
+      deps.log.warn("admin_user_create_failed", { error: name });
+      if (name === "UsernameExistsException") return apiError(reply, 409, "already_exists", "An account with this email already exists. Reload the page and find it in the list below.");
+      if (name === "InvalidParameterException") return apiError(reply, 400, "invalid_email", "The directory did not accept this name or email. Check the email address and try again.");
+      if (name === "CodeDeliveryFailureException") return apiError(reply, 502, "invitation_not_sent", "The account was created but the invitation email could not be sent. Reload the page and use Resend invite on its row.");
+      if (name === "LimitExceededException" || name === "TooManyRequestsException") return apiError(reply, 429, "directory_busy", "The directory's limit for new accounts or invitation emails was reached. Wait a few minutes (the daily email limit resets within a day) and try again.");
+      return apiError(reply, 502, "directory_error", `The account could not be created (${name}). Reload the page to check whether it appears in the list, then try again.`);
+    }
     await audit(deps, req, { action: "admin_user_create", meta: { targetUserId: u.id, role: u.role } });
     return reply.code(201).send(u);
   });

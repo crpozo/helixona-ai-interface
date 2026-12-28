@@ -319,7 +319,9 @@ function UsersPanel({ me, users, modelCatalog, training, error, setError, reload
       setFormMsg("User created. They will receive a temporary password by email.");
       await reload();
     } catch (err) {
-      setFormMsg(errMsg(err));
+      // The server says why an account could not be created (it already exists, the email was not sent…).
+      setFormMsg(err instanceof ApiError && err.message && err.code !== "internal" ? err.message : errMsg(err));
+      await reload().catch(() => undefined);
     } finally {
       setFormBusy(false);
     }
