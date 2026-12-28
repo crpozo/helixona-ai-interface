@@ -339,11 +339,13 @@ function UsersPanel({ me, users, modelCatalog, training, error, setError, reload
   };
 
   const resendInvitation = async (u: AdminUser) => {
-    if (!window.confirm(`Send a new invitation to ${u.email}? It contains a new temporary password valid for 30 days.`)) return;
+    const reset = u.status === "invited" ? "" : " They have already signed in: this resets their password and signs them out everywhere; their authenticator stays.";
+    if (!window.confirm(`Email an invitation to ${u.email}? It contains a new temporary password valid for 30 days.${reset}`)) return;
     setError(null);
     try {
       await adminResendInvitation(u.id);
-      window.alert(`Invitation sent again to ${u.email} from no-reply@verificationemail.com. Ask them to check the junk folder.`);
+      window.alert(`Invitation sent to ${u.email} from no-reply@verificationemail.com. Ask them to check the junk folder.`);
+      await reload();
     } catch (err) {
       setError(errMsg(err));
     }
@@ -424,9 +426,9 @@ function UsersPanel({ me, users, modelCatalog, training, error, setError, reload
   const menuFor = (u: AdminUser): RowMenuItem[] => {
     const row = trainingById.get(u.id);
     const items: RowMenuItem[] = [];
-    if (u.enabled && u.status === "invited") items.push({ label: "Resend invitation", icon: "download", onSelect: () => void resendInvitation(u) });
+    if (u.enabled && u.id !== me.user.id) items.push({ label: "Email an invitation", icon: "download", onSelect: () => void resendInvitation(u) });
     items.push({ label: "Reset MFA", icon: "gear", onSelect: () => void resetMfa(u) });
-    if (u.id !== me.user.id) items.push({ label: "Temporary password", icon: "pencil", onSelect: () => void temporaryPassword(u) });
+    if (u.id !== me.user.id) items.push({ label: "Temporary password (shown here, no email)", icon: "pencil", onSelect: () => void temporaryPassword(u) });
     if (training && u.enabled && !complete(row)) items.push({ label: "Record paper completion", icon: "cap", onSelect: () => void recordPaper(row ?? { id: u.id, name: u.name, email: u.email, role: u.role, enabled: u.enabled, inDirectory: true, record: null }) });
     if (u.id !== me.user.id) items.push({ label: "Delete user", icon: "trash", danger: true, onSelect: () => void deleteUser(u) });
     return items;

@@ -97,7 +97,8 @@ export class MemoryUserDirectory implements UserDirectory {
   async delete(id: string) { this.users = this.users.filter((x) => x.id !== id); }
   async resendInvitation(id: string) {
     const u = this.users.find((x) => x.id === id);
-    if (!u || u.status !== "invited") throw new Error("not invited");
+    if (!u) throw new Error("not found");
+    u.status = "invited";
   }
   async setTemporaryPassword(id: string) {
     const u = this.users.find((x) => x.id === id);

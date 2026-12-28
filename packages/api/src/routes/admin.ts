@@ -112,15 +112,17 @@ export function registerAdminRoutes(app: FastifyInstance, deps: Deps): void {
     return { ok: true };
   });
 
-  // New invitation email with a fresh temporary password for a user who has not signed in yet.
+  // Invitation email with a fresh temporary password. For someone who already signed in it resets their
+  // password, so their sessions are revoked too.
   app.post("/api/admin/users/:id/invitation/resend", { preHandler: admin }, async (req, reply) => {
     const { id } = req.params as { id: string };
     try {
       await deps.directory.resendInvitation(id);
     } catch (e) {
       deps.log.warn("admin_invitation_resend_failed", { targetUserId: id, error: (e as { name?: string }).name ?? "error" });
-      return apiError(reply, 409, "not_invited", "Only accounts that have not completed their first sign-in can receive a new invitation");
+      return apiError(reply, 409, "not_invited", "The invitation could not be sent to this account");
     }
+    await deps.repos.sessions.deleteAllForUser(id);
     await audit(deps, req, { action: "admin_user_invitation_resent", meta: { targetUserId: id } });
     return { ok: true };
   });

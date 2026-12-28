@@ -149,17 +149,31 @@ export class CognitoUserDirectory implements UserDirectory {
   }
 
   // The temporary password in the invitation expires after 30 days, and "Forgot your password?" does
-  // not work until the first sign-in is complete, so a new invitation is the only way back in.
+  // not work until the first sign-in is complete, so a new invitation is the only way back in. It can
+  // also be sent to someone who already signed in: their password is reset and the email carries a new one.
   async resendInvitation(id: string): Promise<void> {
     const { username, email } = await this.userFor(id);
     // The pool signs users in by email (the Cognito username is generated), so the resend is
     // addressed the same way the account was created: by email, with the username as fallback.
     const send = (Username: string) => this.client.send(new AdminCreateUserCommand({ UserPoolId: this.userPoolId, Username, MessageAction: "RESEND", DesiredDeliveryMediums: ["EMAIL"] }));
-    if (!email) return void (await send(username));
-    await send(email).catch(async (e: { name?: string }) => {
-      if (e.name === "UserNotFoundException") return send(username);
-      throw e;
-    });
+    const sendByEmail = async () => {
+      if (!email) return void (await send(username));
+      await send(email).catch(async (e: { name?: string }) => {
+        if (e.name === "UserNotFoundException") return send(username);
+        throw e;
+      });
+    };
+    try {
+      await sendByEmail();
+    } catch (e) {
+      // Someone who already completed their first sign-in cannot be sent an invitation as is: their
+      // password is first replaced by a throwaway temporary one (which also signs them out), and the
+      // invitation that follows carries the temporary password they will actually use.
+      if ((e as { name?: string }).name !== "UnsupportedUserStateException") throw e;
+      await this.client.send(new AdminSetUserPasswordCommand({ UserPoolId: this.userPoolId, Username: username, Password: temporaryPassword(), Permanent: false }));
+      await this.client.send(new AdminUserGlobalSignOutCommand({ UserPoolId: this.userPoolId, Username: username })).catch(() => {});
+      await sendByEmail();
+    }
   }
 
   // When the invitation email never arrives: a new temporary password the administrator hands over

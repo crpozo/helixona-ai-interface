@@ -561,7 +561,7 @@ describe("Workforce training", () => {
 });
 
 describe("Invitations", () => {
-  it("an administrator can resend the invitation only while the user has not signed in", async () => {
+  it("an administrator can email an invitation; an unknown account cannot receive one", async () => {
     const { app, repos } = await makeApp();
     const admin = await login(app, "root", "admin");
     const created = (await app.inject({ method: "POST", url: "/api/admin/users", headers: { ...H, cookie: admin.cookie }, payload: { email: "new@clinic.test", name: "New Person", role: "staff" } })).json();
