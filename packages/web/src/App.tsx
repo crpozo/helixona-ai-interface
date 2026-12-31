@@ -77,6 +77,18 @@ function signInErrorReason(): string | null {
   return "The sign-in request was invalid or expired. Please try again.";
 }
 
+/** Tabs of this browser tell each other when someone signs in or out. */
+const AUTH_CHANNEL = "hx-auth";
+function announceAuthChange(): void {
+  try {
+    const c = new BroadcastChannel(AUTH_CHANNEL);
+    c.postMessage("changed");
+    c.close();
+  } catch {
+    /* no BroadcastChannel */
+  }
+}
+
 export function App() {
   const route = useRoute();
   const path = usePath();
@@ -144,7 +156,7 @@ export function App() {
   // A 401 only means "expired" if this tab had a session; a first visit just lands on the login page.
   const hadSession = useRef(false);
   useEffect(() => {
-    setUnauthorizedHandler(() => clearAll(hadSession.current ? "Your session has expired. Please sign in again." : signInErrorReason()));
+    setUnauthorizedHandler(() => clearAll(hadSession.current ? "Your session has ended: it expired, or this account signed in somewhere else. Please sign in again." : signInErrorReason()));
     return () => setUnauthorizedHandler(null);
   }, [clearAll]);
 
@@ -184,6 +196,42 @@ export function App() {
     void bootstrap();
   }, [bootstrap]);
 
+  // One session at a time. When this browser signs in or out in another tab, this tab follows at once;
+  // when the account signs in somewhere else, this tab finds out as soon as the person comes back to it
+  // (not on a timer, which would keep an idle session alive).
+  const recheckSession = useCallback(async () => {
+    const before = authRef.current;
+    try {
+      const me = await getMe();
+      // Another account now owns this browser's session: start clean as that account.
+      if (before.status !== "authed" || before.me.user.id !== me.user.id) window.location.reload();
+    } catch {
+      // A 401 is handled by the unauthorized handler, which shows the sign-in page.
+    }
+  }, []);
+  useEffect(() => {
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel(AUTH_CHANNEL);
+      channel.onmessage = () => void recheckSession();
+    } catch {
+      /* no BroadcastChannel: the checks below still apply */
+    }
+    let last = 0;
+    const onBack = () => {
+      if (document.visibilityState !== "visible" || authRef.current.status !== "authed" || Date.now() - last < 15_000) return;
+      last = Date.now();
+      void recheckSession();
+    };
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => {
+      channel?.close();
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("focus", onBack);
+    };
+  }, [recheckSession]);
+
   // Rutas según estado de autenticación.
   useEffect(() => {
     if (auth.status === "anon" && route !== "/login" && route !== "/documentation") navigate("/login", { replace: true });
@@ -215,6 +263,7 @@ export function App() {
       let logoutUrl: string | null = null;
       try {
         logoutUrl = (await logout()).logoutUrl;
+        announceAuthChange();
       } catch {
         // Aunque falle, limpiamos el estado local.
       }
@@ -545,7 +594,7 @@ export function App() {
 
   if (auth.status === "anon") {
     if (route === "/documentation") return <Docs backLabel="Sign in" backTo="/login" />;
-    return <LoginPage reason={auth.reason} onSignedIn={() => void bootstrap()} />;
+    return <LoginPage reason={auth.reason} onSignedIn={() => { announceAuthChange(); void bootstrap(); }} />;
   }
 
   const me = auth.me;

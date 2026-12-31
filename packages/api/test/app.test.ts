@@ -560,6 +560,25 @@ describe("Workforce training", () => {
   });
 });
 
+describe("One session at a time", () => {
+  it("signing in ends the account's other sessions, and the session this browser held for another account", async () => {
+    const { app, repos } = await makeApp();
+    const first = await login(app, "nora");
+    const other = await login(app, "omar");
+    expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: first.cookie } })).statusCode).toBe(200);
+    // The same account signs in somewhere else: the first session stops working, the other account is untouched.
+    const second = await login(app, "nora");
+    expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: first.cookie } })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: second.cookie } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: other.cookie } })).statusCode).toBe(200);
+    expect(repos.audit.events.filter((e) => e.action === "login").at(-1)?.meta).toMatchObject({ sessionsReplaced: 1 });
+    // A browser signed in as omar signs in as pilar: omar's session there is ended too.
+    const r = await app.inject({ method: "POST", url: "/api/auth/dev-login", headers: { ...H, cookie: other.cookie }, payload: { username: "pilar", role: "staff" } });
+    expect(r.statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: other.cookie } })).statusCode).toBe(401);
+  });
+});
+
 describe("Invitations", () => {
   it("an administrator can email an invitation; an unknown account cannot receive one", async () => {
     const { app, repos } = await makeApp();

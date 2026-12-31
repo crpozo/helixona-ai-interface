@@ -25,6 +25,25 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
     return reply.redirect(url);
   });
 
+  /**
+   * One session at a time. Signing in ends every other session of that account (another tab, browser
+   * or computer), and the session this browser held for a different account, before the new one starts.
+   * Returns how many sessions were ended.
+   */
+  const openSession = async (req: FastifyRequest, reply: FastifyReply, user: { id: string; email: string; name: string; roles: Role[] }, refreshToken: string | null): Promise<number> => {
+    let ended = 0;
+    const previous = req.session;
+    if (previous && previous.userId !== user.id) {
+      await deps.sessions.destroy(previous.id);
+      await deps.identity.revoke(previous.refreshToken).catch(() => undefined);
+      ended += 1;
+    }
+    ended += await deps.repos.sessions.deleteAllForUser(user.id);
+    const { cookie } = await deps.sessions.create(user, refreshToken);
+    reply.setCookie(SESSION_COOKIE, cookie, deps.sessions.cookieOptions(secure));
+    return ended;
+  };
+
   app.get("/api/auth/callback", async (req, reply) => {
     if (config.AUTH_MODE === "dev") return reply.redirect("/login");
     const q = z.object({ code: z.string().min(1), state: z.string().min(1) }).safeParse(req.query);
@@ -36,9 +55,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
     if (pending.state !== q.data.state || pending.exp < Date.now()) return reply.redirect("/login?error=state");
     try {
       const id = await deps.identity.completeLogin(q.data.code, pending);
-      const { cookie } = await deps.sessions.create({ id: id.id, email: id.email, name: id.name, roles: id.roles }, id.refreshToken);
-      reply.setCookie(SESSION_COOKIE, cookie, deps.sessions.cookieOptions(secure));
-      await audit(deps, req, { action: "login", userId: id.id, meta: { mode: "cognito" } });
+      const replaced = await openSession(req, reply, { id: id.id, email: id.email, name: id.name, roles: id.roles }, id.refreshToken);
+      await audit(deps, req, { action: "login", userId: id.id, meta: { mode: "cognito", sessionsReplaced: replaced } });
       return reply.redirect("/");
     } catch (e) {
       deps.log.warn("login_failed", { errorClass: e instanceof Error ? e.name : "unknown", reason: e instanceof Error ? e.message.slice(0, 80) : undefined });
@@ -49,9 +67,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
   // ---- Password sign-in inside the app (Cognito USER_PASSWORD_AUTH through the API) ----
   const attempts = new AttemptLimiter(12, 5 * 60_000);
   const finishSignIn = async (req: FastifyRequest, reply: FastifyReply, id: IdentityResult) => {
-    const { cookie } = await deps.sessions.create({ id: id.id, email: id.email, name: id.name, roles: id.roles }, id.refreshToken);
-    reply.setCookie(SESSION_COOKIE, cookie, deps.sessions.cookieOptions(secure));
-    await audit(deps, req, { action: "login", userId: id.id, meta: { mode: "password" } });
+    const replaced = await openSession(req, reply, { id: id.id, email: id.email, name: id.name, roles: id.roles }, id.refreshToken);
+    await audit(deps, req, { action: "login", userId: id.id, meta: { mode: "password", sessionsReplaced: replaced } });
     return { ok: true as const };
   };
   const runPasswordStep = async (req: FastifyRequest, reply: FastifyReply, step: () => Promise<PasswordAuthResult>) => {
@@ -129,9 +146,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
     if (!existing && deps.directory instanceof MemoryUserDirectory) {
       deps.directory.users.push({ id: userId, email: `${body.data.username}@dev.local`, name: body.data.username, role: body.data.role, enabled: true, createdAt: new Date().toISOString(), status: "active" });
     }
-    const { cookie } = await deps.sessions.create({ id: userId, email: `${body.data.username}@dev.local`, name: body.data.username, roles }, null);
-    reply.setCookie(SESSION_COOKIE, cookie, deps.sessions.cookieOptions(secure));
-    await audit(deps, req, { action: "login", userId, meta: { mode: "dev" } });
+    const replaced = await openSession(req, reply, { id: userId, email: `${body.data.username}@dev.local`, name: body.data.username, roles }, null);
+    await audit(deps, req, { action: "login", userId, meta: { mode: "dev", sessionsReplaced: replaced } });
     return { ok: true };
   });
 

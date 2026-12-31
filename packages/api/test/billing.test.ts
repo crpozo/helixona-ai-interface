@@ -85,13 +85,14 @@ describe("Months and credits", () => {
   it("shows the billing view only to the administrators named in the settings, with the months, the credits and what is left", async () => {
     const report: BillingSource = { report: async () => ({ days: [{ day: "2026-09-20", usd: 40 }, { day: "2026-10-01", usd: 12.5 }], fetchedAt: NOW.toISOString() }) };
     const { app, repos } = await makeApp(report);
+    // Signing in again ends the account's earlier session, so the staff check comes first.
+    const staff = await login(app, "carlos", "staff");
+    expect((await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: staff } })).statusCode).toBe(403);
     const carlos = await login(app, "carlos", "admin");
     const ana = await login(app, "ana", "admin");
-    const staff = await login(app, "carlos", "staff");
     expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: carlos } })).json().billing).toBe(true);
     expect((await app.inject({ method: "GET", url: "/api/me", headers: { cookie: ana } })).json().billing).toBe(false);
     expect((await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: ana } })).statusCode).toBe(403);
-    expect((await app.inject({ method: "GET", url: "/api/admin/billing", headers: { cookie: staff } })).statusCode).toBe(403);
 
     await repos.usage.add("dev-ana", "2026-10-01", "anthropic.claude-opus-5-6", usage);
     await repos.usage.add("dev-ana", "2026-10-02", "anthropic.claude-opus-5-6", { ...usage, estimatedUsd: 2 });
