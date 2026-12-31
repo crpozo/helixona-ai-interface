@@ -84,6 +84,10 @@ export class AuthStack extends cdk.Stack {
         logoutUrls: [`${appBaseUrl}/login`],
       },
       supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
+      // How long a sign-in step may take (Cognito's default is 3 minutes): setting up the authenticator
+      // the first time (install the app, scan, type the code) needs more, or the person starts over
+      // and gets a new QR code while their app still holds the old one.
+      authSessionValidity: cdk.Duration.minutes(15),
       accessTokenValidity: cdk.Duration.minutes(15),
       idTokenValidity: cdk.Duration.minutes(15),
       refreshTokenValidity: cdk.Duration.hours(12),

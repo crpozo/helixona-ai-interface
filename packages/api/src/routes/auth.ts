@@ -63,7 +63,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
       return await finishSignIn(req, reply, r.identity);
     } catch (e) {
       if (e instanceof PasswordAuthError) {
-        deps.log.warn("password_auth_failed", { errorClass: e.code, requestId: req.requestId });
+        deps.log.warn("password_auth_failed", { errorClass: e.code, requestId: req.requestId, ...(e.cause ? { error: e.cause } : {}) });
         return apiError(reply, e.status, e.code, e.message);
       }
       throw e;
@@ -80,12 +80,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, secure: boo
 
   app.post("/api/auth/password/challenge", async (req, reply) => {
     const body = z
-      .object({ email: Email, session: z.string().min(1).max(4096), challenge: z.enum(["NEW_PASSWORD_REQUIRED", "MFA", "MFA_SETUP"]), newPassword: Password.optional(), code: z.string().trim().regex(/^\d{6}$/).optional() })
+      .object({ email: Email, session: z.string().min(1).max(4096), challenge: z.enum(["NEW_PASSWORD_REQUIRED", "MFA", "MFA_SETUP"]), newPassword: Password.optional(), code: z.string().trim().regex(/^\d{6}$/).optional(), secret: z.string().regex(/^[A-Za-z2-7]{16,128}$/).optional() })
       .safeParse(req.body);
     if (!body.success) return apiError(reply, 400, "bad_request", "Invalid request");
-    const { email, session, challenge, newPassword, code } = body.data;
+    const { email, session, challenge, newPassword, code, secret } = body.data;
     if ((challenge !== "NEW_PASSWORD_REQUIRED" && !code) || (challenge === "NEW_PASSWORD_REQUIRED" && !newPassword)) return apiError(reply, 400, "bad_request", "Invalid request");
-    return runPasswordStep(req, reply, () => deps.passwordAuth!.respond(email, session, challenge, { newPassword, code }));
+    return runPasswordStep(req, reply, () => deps.passwordAuth!.respond(email, session, challenge, { newPassword, code, ...(challenge === "MFA_SETUP" && secret ? { secret } : {}) }));
   });
 
   app.post("/api/auth/password/forgot", async (req, reply) => {

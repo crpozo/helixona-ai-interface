@@ -32,7 +32,8 @@ export type PasswordAuthResult =
   | { kind: "challenge"; challenge: "MFA_SETUP"; session: string; secret: string; otpauthUrl: string };
 
 export class PasswordAuthError extends Error {
-  constructor(readonly code: string, readonly status: number, message: string) {
+  /** `cause` is the directory's error name (a code, never its text), for the log. */
+  constructor(readonly code: string, readonly status: number, message: string, readonly cause?: string) {
     super(message);
     this.name = "PasswordAuthError";
   }
@@ -40,7 +41,7 @@ export class PasswordAuthError extends Error {
 
 export interface PasswordAuth {
   signIn(email: string, password: string): Promise<PasswordAuthResult>;
-  respond(email: string, session: string, challenge: PasswordChallenge, answer: { newPassword?: string; code?: string }): Promise<PasswordAuthResult>;
+  respond(email: string, session: string, challenge: PasswordChallenge, answer: { newPassword?: string; code?: string; secret?: string }): Promise<PasswordAuthResult>;
   /** Sends a reset code by email. Never reveals whether the account exists. */
   forgotPassword(email: string): Promise<void>;
   resetPassword(email: string, code: string, newPassword: string): Promise<void>;
@@ -91,9 +92,15 @@ export class CognitoPasswordAuth implements PasswordAuth {
     }
   }
 
-  async respond(email: string, session: string, challenge: PasswordChallenge, answer: { newPassword?: string; code?: string }): Promise<PasswordAuthResult> {
+  async respond(email: string, session: string, challenge: PasswordChallenge, answer: { newPassword?: string; code?: string; secret?: string }): Promise<PasswordAuthResult> {
     try {
-      if (challenge === "MFA_SETUP") return await this.completeEnrollment(email, session, answer.code ?? "");
+      if (challenge === "MFA_SETUP") {
+        // The enrollment session can be used once: a mistyped code, or one from an entry scanned on an
+        // earlier attempt, would spend it and force a new sign-in with a new QR code. The code is first
+        // checked here against the key on screen, so a wrong one leaves the same QR code valid.
+        if (answer.secret && !totpMatches(answer.secret, answer.code ?? "")) throw new PasswordAuthError("invalid_code", 400, STALE_CODE_MESSAGE);
+        return await this.completeEnrollment(email, session, answer.code ?? "");
+      }
       const responses: Record<string, string> = { USERNAME: email, SECRET_HASH: this.secretHash(email) };
       if (challenge === "MFA") responses["SOFTWARE_TOKEN_MFA_CODE"] = answer.code ?? "";
       else responses["NEW_PASSWORD"] = answer.newPassword ?? "";
@@ -175,6 +182,41 @@ export class CognitoPasswordAuth implements PasswordAuth {
   }
 }
 
+const STALE_CODE_MESSAGE =
+  "That code does not match the QR code on this screen. Enter the 6 digits the app shows right now for the entry you just scanned. If your app has an older Helixona entry from an earlier attempt, delete it and scan this code again.";
+
+function base32Decode(s: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const ch of s.toUpperCase().replace(/[^A-Z2-7]/g, "")) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+/** The 6-digit time-based code (RFC 6238, SHA-1, 30 s) for a base32 key at a moment. */
+export function totpCode(secretBase32: string, atMs: number): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 30_000)));
+  const h = createHmac("sha1", base32Decode(secretBase32)).update(counter).digest();
+  const o = h[h.length - 1]! & 0x0f;
+  const n = ((h[o]! & 0x7f) << 24) | (h[o + 1]! << 16) | (h[o + 2]! << 8) | h[o + 3]!;
+  return String(n % 1_000_000).padStart(6, "0");
+}
+
+/** Whether a code is the key's current one, allowing a phone clock up to `steps` × 30 s off either way. */
+export function totpMatches(secretBase32: string, code: string, nowMs = Date.now(), steps = 3): boolean {
+  for (let i = -steps; i <= steps; i++) if (totpCode(secretBase32, nowMs + i * 30_000) === code) return true;
+  return false;
+}
+
 /** Cognito exceptions → stable API codes and messages safe to show to users. */
 export function mapCognitoError(e: unknown): PasswordAuthError {
   if (e instanceof PasswordAuthError) return e;
@@ -195,17 +237,21 @@ export function mapCognitoError(e: unknown): PasswordAuthError {
       return new PasswordAuthError("user_not_confirmed", 400, "This account is not confirmed. Please contact an administrator.");
     case "InvalidPasswordException":
       return new PasswordAuthError("password_policy", 400, "Use at least 12 characters with upper and lower case letters, a number and a symbol.");
+    case "PasswordHistoryPolicyViolationException":
+      // The pool remembers the last 12 passwords: after a reset the person cannot go back to an old one.
+      return new PasswordAuthError("password_reused", 400, "You have used this password before. Choose a new one that is different from your last 12 passwords.");
     case "CodeMismatchException":
     case "ExpiredCodeException":
     case "EnableSoftwareTokenMFAException": // VerifySoftwareToken: the first code did not match the new secret
-      return new PasswordAuthError("invalid_code", 400, "The code is incorrect or has expired.");
+      return new PasswordAuthError("invalid_code", 400, "The code is incorrect or has expired. Enter the 6 digits your authenticator app shows right now.");
     case "LimitExceededException":
     case "TooManyRequestsException":
       return new PasswordAuthError("rate_limited", 429, "Too many attempts. Please wait a few minutes and try again.");
     case "InvalidParameterException":
       return new PasswordAuthError("bad_request", 400, "Invalid request.");
     default:
-      return new PasswordAuthError("auth_unavailable", 502, "Sign-in is temporarily unavailable. Please try again.");
+      // An error this code does not know: the name goes to the log and, as a reference, to the person.
+      return new PasswordAuthError("auth_unavailable", 502, `Sign-in could not be completed. Please try again; if it keeps happening, tell your administrator this reference: ${name || "unknown"}.`, name || "unknown");
   }
 }
 

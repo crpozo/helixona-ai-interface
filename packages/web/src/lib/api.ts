@@ -140,7 +140,7 @@ export function passwordSignIn(email: string, password: string): Promise<Passwor
   return request<PasswordResult>("/api/auth/password/signin", { method: "POST", body: { email, password }, authFlow: true });
 }
 
-export function passwordChallenge(input: { email: string; session: string; challenge: PasswordChallenge; newPassword?: string; code?: string }): Promise<PasswordResult> {
+export function passwordChallenge(input: { email: string; session: string; challenge: PasswordChallenge; newPassword?: string; code?: string; secret?: string }): Promise<PasswordResult> {
   return request<PasswordResult>("/api/auth/password/challenge", { method: "POST", body: input, authFlow: true });
 }
 

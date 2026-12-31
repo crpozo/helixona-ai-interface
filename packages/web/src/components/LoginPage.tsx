@@ -103,6 +103,15 @@ export function LoginPage({ onSignedIn, reason }: Props) {
         setDevAvailable(true);
         setError("Password sign-in is not enabled on this server.");
       } else {
+        // A sign-in step that ran out of time starts over. In the authenticator setup that means a new
+        // QR code, so the person is told to remove the entry they scanned before.
+        if (e instanceof ApiError && e.code === "session_expired") {
+          const settingUp = step.kind === "mfa-setup";
+          go({ kind: "signin" });
+          setPassword("");
+          setInfo(settingUp ? "The setup took too long and has to start again. Sign in once more: you will get a NEW QR code. First delete the Helixona entry you added to your authenticator app, because it no longer works." : "That step took too long. Please sign in again.");
+          return;
+        }
         setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
       }
     } finally {
@@ -131,7 +140,7 @@ export function LoginPage({ onSignedIn, reason }: Props) {
     e.preventDefault();
     if (step.kind !== "mfa-setup") return;
     const session = step.session;
-    void run(async () => handleResult(await passwordChallenge({ email: email.trim(), session, challenge: "MFA_SETUP", code: code.trim() })));
+    void run(async () => handleResult(await passwordChallenge({ email: email.trim(), session, challenge: "MFA_SETUP", code: code.trim(), secret: step.secret })));
   };
   const submitForgot = (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,6 +273,9 @@ export function LoginPage({ onSignedIn, reason }: Props) {
                 <p className="secret-key" aria-label="Setup key">{groupSecret(step.secret)}</p>
                 <p className="muted small">Choose "time-based" if the app asks.</p>
               </details>
+              <p className="muted small">
+                This QR code is new each time you sign in and is valid for 15 minutes. If your app already has a Helixona entry from an earlier attempt, delete it before scanning: the old entry's codes will not work.
+              </p>
               <label htmlFor="login-setup-code">Code from the app</label>
               <input id="login-setup-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} />
               {error && <p className="notice notice-error" role="alert">{error}</p>}
